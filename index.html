@@ -179,7 +179,7 @@ a.act { text-decoration:none; }
 
 .hint { font-size:13px; color:var(--sub); margin:8px 0 0; }
 .hint.warn { color:var(--navy); background:var(--ytint); border-radius:8px; padding:6px 10px; }
-#mic.on { background:#C0262D; color:#fff; animation:pulse 1s infinite; }
+#mic.on, #ovMic.on, #thMic.on { background:#C0262D; color:#fff; animation:pulse 1s infinite; }
 @keyframes pulse { 50% { opacity:.7; } }
 details > summary { cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; gap:8px; list-style:none; }
 details > summary::-webkit-details-marker { display:none; }
@@ -618,7 +618,7 @@ details[open] > summary::before { transform:rotate(90deg); }
     <details class="card overall" id="ovCard">
       <summary><span class="ovh"><h2>全体修正</h2><span class="sub">全体的な大きな修正はこちらへ</span></span><span class="has" id="ovHas" hidden>入力あり</span></summary>
       <textarea id="ov" placeholder="例：&#10;・通行人すべてにモザイクをかけてください&#10;・BGM全体的に大きいので少しさげてください&#10;・強調テロップで使ってるフォントが違うので参考のものに変更してください"></textarea>
-      <div class="crow"><button class="btn quiet" id="ovatt"><svg class="i" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>画像を付ける</button><span class="thumbs" id="ovthumbs"></span></div>
+      <div class="crow"><button class="btn quiet" id="ovatt"><svg class="i" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>画像を付ける</button><button class="btn quiet" id="ovMic" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>声で入れる</span></button><span class="thumbs" id="ovthumbs"></span></div>
     </details>
 
     <details class="card overall thc" id="thCard" open>
@@ -644,7 +644,7 @@ details[open] > summary::before { transform:rotate(90deg); }
   </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="ver">Vcheck 動画確認ページ v1.18.4</div>
+<div class="ver">Vcheck 動画確認ページ v1.18.5</div>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <script>
 // Vcheck 動画確認ページ（版はいちばん下の .ver と VER）
@@ -888,11 +888,11 @@ mute.onclick = () => { if (!ready) return; const m = player.isMuted(); m ? playe
 // ---- 声で入れる（ブラウザの音声認識。Chrome・Edge・Safari・スマホ。Brave は仕組みを止めているので使えない）
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const mic = $("mic");
-let rec = null, listening = false, micBase = "", micBox = null, micBtn = null;   // 入れる先（個別修正の欄／サムネ・題の欄）
-const THPH = $("thText").placeholder;
-if (SR && !navigator.brave) { mic.hidden = false; $("micNote").hidden = false; $("thMic").hidden = false; }
-function micStop() { listening = false; for (const b of [mic, $("thMic")]) { b.classList.remove("on"); b.setAttribute("aria-label", "声で入れる"); b.title = "声で入れる"; }
-  box.placeholder = "修正してほしい内容"; $("thText").placeholder = THPH; }
+let rec = null, listening = false, micBase = "", micBox = null, micBtn = null;   // 入れる先（個別修正の欄／全体修正の欄（v1.18.5）／サムネ・題の欄）
+const THPH = $("thText").placeholder, OVPH = $("ov").placeholder;
+if (SR && !navigator.brave) { mic.hidden = false; $("micNote").hidden = false; $("thMic").hidden = false; $("ovMic").hidden = false; }
+function micStop() { listening = false; for (const b of [mic, $("thMic"), $("ovMic")]) { b.classList.remove("on"); b.setAttribute("aria-label", "声で入れる"); b.title = "声で入れる"; }
+  box.placeholder = "修正してほしい内容"; $("thText").placeholder = THPH; $("ov").placeholder = OVPH; }
 let micWant = false, micT0 = 0, micLast = 0, micTimer = null;
 const MIC_QUIET = 12000, MIC_MAX = 180000;   // 黙ったまま12秒、または全部で3分で止める
 function micStart() {
@@ -968,6 +968,7 @@ async function addImages(files, where) {
   if (n) toast("画像を付けました");
 }
 $("att").onclick = () => { pickFor = "entry"; if (pinned === null && !pin()) return; pick.click(); };
+$("ovMic").onclick = () => startMic($("ovMic"), ov, false);
 $("ovatt").onclick = () => { pickFor = "overall"; pick.click(); };
 pick.onchange = () => { addImages([...pick.files], pickFor); pick.value = ""; };
 box.addEventListener("paste", e => { const fs = [...((e.clipboardData || {}).files || [])].filter(f => f.type.startsWith("image/")); if (fs.length) { e.preventDefault(); addImages(fs, "entry"); } });
@@ -1340,7 +1341,7 @@ SECTIONS.forEach(sc => {
 });
 $("secCap").hidden = !SECTIONS.length;
 // ---- Vcheck への要望（動画へのコメントとは別。同じ受け取り口に「vcheck-request」として届く）
-const FEEDBACK_ID = "vcheck-request", VER = "1.18.4";
+const FEEDBACK_ID = "vcheck-request", VER = "1.18.5";
 if (!RECEIVER) $("fbArea").hidden = true;      // 送り先が無いページでは出さない
 $("navFb").onclick = () => {
   const wasMini = WIDE() && document.body.classList.contains("mini");
